@@ -3,10 +3,8 @@ name: Android Build
 on:
   push:
     branches: [ "main", "master" ]
-
   pull_request:
     branches: [ "main", "master" ]
-
   workflow_dispatch:
 
 jobs:
@@ -28,11 +26,25 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Find Android project
+        id: project
+        run: |
+          FILE=$(find . -name settings.gradle -not -path '*/.gradle/*' | head -n 1)
+          if [ -z "$FILE" ]; then
+            echo "ERROR: settings.gradle not found!"
+            exit 1
+          fi
+          DIR=$(dirname "$FILE")
+          echo "project_dir=$DIR" >> $GITHUB_OUTPUT
+          echo "Android project found in: $DIR"
+
       - name: Build APK
+        working-directory: ${{ steps.project.outputs.project_dir }}
         run: gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TOX-BOT-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
